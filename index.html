@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My website</title>
+<style>
+:root{--accent:#3b4cca;--bg:#fff;--ink:#17203a;--soft:#eef0f8;--font:system-ui,sans-serif}
+:root[data-theme=dark]{--bg:#121829;--ink:#e9ecf7;--soft:#1e2740}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 var(--font)}
+a{color:inherit}img{max-width:100%;border-radius:8px}
+header,main,footer{max-width:960px;margin:auto;padding:20px}
+header{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center}
+nav{display:flex;flex-wrap:wrap;gap:16px}
+nav a[aria-current]{color:var(--accent);font-weight:700}
+section{margin:0 0 56px}
+h1{font-size:clamp(2.2rem,7vw,4.2rem);line-height:1.05;margin:.4em 0}
+p{max-width:65ch;white-space:pre-line}
+.btn,button{display:inline-block;background:var(--accent);color:#fff;border:0;border-radius:6px;padding:9px 16px;font:inherit;cursor:pointer;text-decoration:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.card,details{background:var(--soft);padding:18px;border-radius:8px}
+details{margin-bottom:8px}
+input,textarea,select{width:100%;padding:8px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid #8890aa;border-radius:6px}
+form{display:grid;gap:10px;max-width:480px}
+#toggle{position:fixed;right:16px;bottom:16px;z-index:3}
+#editor{position:fixed;top:0;bottom:0;right:0;width:min(380px,100%);overflow:auto;background:var(--bg);border-left:3px solid var(--accent);padding:16px 16px 80px;z-index:2;font-size:14px}
+#editor label{display:block;margin:8px 0}
+#editor fieldset{margin:12px 0;border:1px solid #8890aa;border-radius:6px}
+#editor button{padding:5px 10px;margin:2px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header></header>
+<main></main>
+<footer></footer>
+<button id="toggle" hidden>Edit site</button>
+<aside id="editor" hidden></aside>
+<script id="data" type="application/json">
+{"name":"My website","footer":"Made with my own website base","accent":"#3b4cca","theme":"light","font":"system-ui,sans-serif","email":"you@example.com",
+"pages":[
+{"title":"Home","blocks":[
+{"type":"hero","heading":"Build something people want to visit","text":"Replace this with one clear sentence about what you do.","label":"Get in touch","link":"#2"},
+{"type":"cards","heading":"What we offer","items":"First thing | Describe it here.\nSecond thing | Describe it here.\nThird thing | Describe it here."}]},
+{"title":"About","blocks":[
+{"type":"text","heading":"About us","text":"Tell your story here."},
+{"type":"faq","heading":"Common questions","items":"How do I order? | Send us a message.\nWhere are you? | Add your location."}]},
+{"title":"Contact","blocks":[{"type":"contact","heading":"Send a message"}]},
+{"title":"Help","blocks":[
+{"type":"faq","heading":"How to use this site","items":"How do I move around? | Use the links at the top of the page.\nHow do I contact you? | Open Contact, fill in the form and press the button. Your email app opens with the message ready to send.\nHow do I read an answer? | Click a question to open it."}]}
+]}
+</script>
+<script>
+const $=s=>document.querySelector(s);
+const KEY='sitebase:'+location.pathname;
+const canEdit=location.protocol==='file:'||new URLSearchParams(location.search).has('edit');
+let site=JSON.parse($('#data').textContent),current=0;
+if(canEdit){try{const d=localStorage.getItem(KEY);if(d)site=JSON.parse(d)}catch(e){}}
+
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const safe=u=>/^(https?:|mailto:|#|\.?\/|[\w-]+[.\/])/i.test(u||'')?esc(u):'#';
+const rows=t=>(t||'').split('\n').filter(Boolean).map(l=>{const [a,...b]=l.split('|');return [esc(a.trim()),esc(b.join('|').trim())]});
+
+/* Add a block type: list its fields here and write its HTML in draw */
+const fields={hero:['heading','text','label','link'],text:['heading','text'],cards:['heading','items'],faq:['heading','items'],image:['heading','link','text'],contact:['heading']};
+const draw={
+ hero:b=>`<h1>${esc(b.heading)}</h1><p>${esc(b.text)}</p>${b.label?`<a class="btn" href="${safe(b.link)}">${esc(b.label)}</a>`:''}`,
+ text:b=>`<h2>${esc(b.heading)}</h2><p>${esc(b.text)}</p>`,
+ cards:b=>`<h2>${esc(b.heading)}</h2><div class="grid">${rows(b.items).map(r=>`<div class="card"><h3>${r[0]}</h3><p>${r[1]}</p></div>`).join('')}</div>`,
+ faq:b=>`<h2>${esc(b.heading)}</h2>${rows(b.items).map(r=>`<details><summary>${r[0]}</summary><p>${r[1]}</p></details>`).join('')}`,
+ image:b=>`<h2>${esc(b.heading)}</h2>${b.link?`<img src="${safe(b.link)}" alt="${esc(b.text)}">`:''}<p>${esc(b.text)}</p>`,
+ contact:b=>`<h2>${esc(b.heading)}</h2><form id="contact"><label>Your name<input name="n" required></label><label>Message<textarea name="m" rows="5" required></textarea></label><button>Open in email app</button></form>`
+};
+
+function render(){
+ current=Math.min(Math.max(+location.hash.slice(1)||0,0),site.pages.length-1);
+ const r=document.documentElement;
+ r.dataset.theme=site.theme;r.style.setProperty('--accent',site.accent);r.style.setProperty('--font',site.font);
+ document.title=site.name;
+ $('header').innerHTML=`<strong>${esc(site.name)}</strong><nav>${site.pages.map((p,i)=>`<a href="#${i}" ${i===current?'aria-current="page"':''}>${esc(p.title)}</a>`).join('')}</nav>`;
+ $('main').innerHTML=site.pages[current].blocks.map(b=>`<section>${draw[b.type]?.(b)??''}</section>`).join('');
+ $('footer').textContent=site.footer;
+ const f=$('#contact');
+ if(f)f.onsubmit=e=>{e.preventDefault();location.href=`mailto:${site.email}?subject=${encodeURIComponent('Message from '+f.n.value)}&body=${encodeURIComponent(f.m.value)}`};
+}
+
+function save(){try{localStorage.setItem(KEY,JSON.stringify(site))}catch(e){}render()}
+
+const input=(path,label,val)=>`<label>${label}${/text|items/.test(label)?`<textarea rows="4" data-path="${path}">${esc(val)}</textarea>`:`<input data-path="${path}" value="${esc(val)}">`}</label>`;
+const btn=(act,label,i='')=>`<button data-act="${act}" data-i="${i}">${label}</button>`;
+
+function panel(){
+ const p=site.pages[current];
+ $('#editor').innerHTML=`<h2>Editor</h2>
+ ${['name','footer','email','accent','font'].map(k=>input(k,k,site[k])).join('')}
+ <label>theme<select data-path="theme">${['light','dark'].map(t=>`<option ${t===site.theme?'selected':''}>${t}</option>`).join('')}</select></label>
+ <h3>Current page</h3>${input(`pages.${current}.title`,'title',p.title)}
+ ${btn('addPage','Add page')}${btn('delPage','Delete page')}
+ ${p.blocks.map((b,i)=>`<fieldset><legend>${b.type}</legend>${fields[b.type].map(k=>input(`pages.${current}.blocks.${i}.${k}`,k,b[k])).join('')}${btn('up','Move up',i)}${btn('down','Move down',i)}${btn('del','Delete',i)}</fieldset>`).join('')}
+ <p>In items, write one per line as: Title | Description</p>
+ <h3>Add a block</h3>${Object.keys(fields).map(t=>btn('add',t,t)).join('')}
+ <h3>Source</h3>${btn('download','Download index.html')}${btn('copy','Copy source')}${btn('view','Show source')}${btn('reset','Discard draft')}
+ <textarea id="source" rows="12" readonly hidden></textarea><p id="status" role="status"></p>`;
+}
+
+function source(){
+ const d=document.documentElement.cloneNode(true);
+ d.querySelectorAll('header,main,footer,#editor').forEach(n=>n.innerHTML='');
+ d.querySelector('#editor').setAttribute('hidden','');
+ d.querySelector('#toggle').setAttribute('hidden','');
+ d.querySelector('#data').textContent=JSON.stringify(site,null,1).replace(/</g,'\\u003c');
+ d.querySelector('title').textContent=site.name;
+ return '<!DOCTYPE html>\n'+d.outerHTML;
+}
+
+$('#editor').addEventListener('input',e=>{
+ const path=e.target.dataset.path;if(!path)return;
+ const keys=path.split('.'),last=keys.pop();
+ keys.reduce((o,k)=>o[k],site)[last]=e.target.value;save();
+});
+
+$('#editor').addEventListener('click',async e=>{
+ const {act,i}=e.target.dataset;if(!act)return;
+ const blocks=site.pages[current].blocks,n=+i,box=$('#source');
+ if(act==='download'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([source()],{type:'text/html'}));a.download='index.html';a.click();return}
+ if(act==='view'){box.value=source();box.hidden=false;return}
+ if(act==='copy'){try{await navigator.clipboard.writeText(source());$('#status').textContent='Source copied'}catch(x){box.value=source();box.hidden=false;box.select();$('#status').textContent='Press Ctrl+C or Cmd+C to copy'}return}
+ if(act==='reset'){if(confirm('Discard your draft?')){try{localStorage.removeItem(KEY)}catch(x){}location.reload()}return}
+ if(act==='add')blocks.push({type:i,heading:'New section'});
+ if(act==='del'&&confirm('Delete this block?'))blocks.splice(n,1);
+ if(act==='up'&&n>0)[blocks[n-1],blocks[n]]=[blocks[n],blocks[n-1]];
+ if(act==='down'&&n<blocks.length-1)[blocks[n+1],blocks[n]]=[blocks[n],blocks[n+1]];
+ if(act==='addPage'){site.pages.push({title:'New page',blocks:[]});location.hash=site.pages.length-1}
+ if(act==='delPage'&&site.pages.length>1&&confirm('Delete this page?')){site.pages.splice(current,1);location.hash=0}
+ save();panel();
+});
+
+$('#toggle').hidden=!canEdit;
+$('#toggle').onclick=()=>{const ed=$('#editor');ed.hidden=!ed.hidden;$('#toggle').textContent=ed.hidden?'Edit site':'Close editor';if(!ed.hidden)panel()};
+addEventListener('hashchange',()=>{render();if(!$('#editor').hidden)panel()});
+render();
+</script>
+</body>
+</html>
